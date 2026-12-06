@@ -1,0 +1,19 @@
+==============================================================================
+             Combined P(IK) through EpTLoop on real TriviaQA keys             
+==============================================================================
+
+openai-community/gpt2: 1390 test questions, theta_rel 0.566 (saved by the study)
+  max |loop cosine - offline cosine|      1.3e-06
+  same path (store vs FOK fallback)       1.000
+  same answer correctness                 1.000
+  max |loop P(IK) - offline P(IK)|        4.5e-06
+  loop: accuracy 0.506, store path 0.594, ECE 0.011, AUROC 0.983
+  offline study (same split):             ECE 0.011, AUROC 0.983
+
+Qwen/Qwen2.5-3B: 1390 test questions, theta_rel 0.733 (saved by the study)
+  max |loop cosine - offline cosine|      1.8e-06
+  same path (store vs FOK fallback)       1.000
+  same answer correctness                 1.000
+  max |loop P(IK) - offline P(IK)|        5.2e-06
+  loop: accuracy 0.732, store path 0.489, ECE 0.019, AUROC 0.951
+  offline study (same split):             ECE 0.019, AUROC 0.951

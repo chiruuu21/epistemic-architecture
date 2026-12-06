@@ -17,11 +17,14 @@ residual stream of GPT-2 small (layer 8) or Qwen2.5-3B (layer 24).
 |---|---|
 | §3.1 Belief Store | Built. Paper fixes: CONTESTED is penalised instead of zeroed, RIF has a floor, decay units are days |
 | §3.3 Belief Gate | Retrieval works with residual keys (SAE keys are worse, see Results). Gates are untrained |
-| §3.4 FOK gate | Trigger built. Confidence revised to **store + model** (`calibration.CombinedPIK`). The Quiet-STaR thought step is a placeholder |
-| §3.5 Reconsolidation + RIF | Built with real DeBERTa-v3 NLI, plus revisions (below) |
+| §3.4 FOK gate | Trigger built. Confidence revised to **store + model** (`calibration.CombinedPIK`, in the loop as `EpTLoop.answer_confidence`, verified end to end by [`loop_pik_check.py`](loop_pik_check.py)). The Quiet-STaR thought step is a placeholder |
+| §3.5 Reconsolidation + RIF | Built with real DeBERTa-v3 NLI, plus revisions (below). NLI thresholds tuned: [`tune_nli_thresholds.py`](tune_nli_thresholds.py) |
 | §4.2 Belief convergence | **Done**: [`exp_convergence.py`](exp_convergence.py) |
 | §4.3 FOK calibration | **Done** on TriviaQA: [`calibration_study.py`](calibration_study.py) |
 | §4.1 Context poisoning, §4.4 Drift, §4.5 full ablation | Not started. §4.1 needs trained gates |
+
+Architecture, with a diagram and code excerpts: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Figures (reliability diagrams, ROC curves, trust, NLI, convergence): [figures/](figures/), made by [`make_figures.py`](make_figures.py).
 
 ## Results
 
@@ -106,6 +109,24 @@ unrelated contexts, 3 turns; [results/exp_convergence.txt](results/exp_convergen
 - **RIF taxes bystanders.** In this key space every belief's 5 nearest neighbours sit near cosine 0.6, so the paper's RIF lowers unrelated beliefs on every retrieval. A competitor floor (`rif_min_sim`) limits it to real competitors.
 - The post-hoc settings were chosen on this fact set, so they were re-tested on a **fresh set** ([`convergence_data_fresh.py`](convergence_data_fresh.py): 20 + 10 + 10 new facts, written with pass criteria before the first run, settings unchanged; `python exp_convergence.py --data fresh`, [results](results/exp_convergence_fresh.txt)). All criteria pass. Paper as written: 0/14. Revised + lineage + RIF floor + gate: 14/14 switched, 0 false contests, 4/4 consistent beliefs kept. The pre-planned "revised" config again crossed topics (6 false contests, 2 of 4 consistent beliefs lost), confirming lineage ranking is needed. The contest gate never fired on this set, so lineage ranking alone was enough here and the gate is not yet shown to help beyond the original set.
 
+**Combined P(IK) inside the loop** ([`loop_pik_check.py`](loop_pik_check.py), [results](results/loop_pik_check.txt)).
+The real `EpTLoop` holds the 1,390 stored TriviaQA beliefs and loads the P(IK) map and θ_rel saved by the study. It then answers the 1,390 test questions. Its decisions and answers match the offline study on every question, and its P(IK) is within 5e-6. ECE from the loop's own output: 0.011 (GPT-2 small), 0.019 (Qwen2.5-3B).
+
+**Trust tiers under realistic provenance** ([`trust_study.py`](trust_study.py), [results](results/trust_study.txt), [figure](figures/fig_trust.png)).
+Report 4's poisoned-store test marked each poisoned belief by hand. Here the tier comes from the *source* instead. Source A is VERIFIED and wrong 5% of the time; source B is STATED and wrong 42.5%; overall 20% of beliefs are poisoned, as before. A second tier is computed by the system itself: does the LM's own answer agree with the stored one? The table gives store-path AUROC (does P(IK) rank a right store answer above a poisoned one?), as the mean over 5 seeds:
+
+| Tiers | GPT-2 small | Qwen2.5-3B |
+|---|---|---|
+| none | 0.71 | 0.54 |
+| per-source | 0.86 | 0.78 |
+| self-check (LM agreement) | 0.71 | 0.72 |
+| oracle (Report 4) | 0.99 | 1.00 |
+
+Realistic tiers recover part of the oracle's benefit, in proportion to how informative they are (the sweep in the figure). The self-check works only when the LM knows the answer (Qwen, not GPT-2). Folding both signals into one weff calibrates worse (Qwen ECE 0.049) than either alone, because the store map is linear in log weff.
+
+**NLI threshold tuning** ([`tune_nli_thresholds.py`](tune_nli_thresholds.py), [results](results/nli_thresholds.txt), [figure](figures/fig_nli.png)).
+Thresholds were tuned on the original §4.2 pairs and tested on the fresh set, with the rule fixed before the run. Contradiction goes from 0.70 to 0.93: false contradictions on cross-topic pairs fall from 118 to 55 of 3,510 (held out), and recall from 0.92 to 0.85. No entailment threshold helps: about 43% of true paraphrases stay NEUTRAL. Re-running §4.2 with the tuned thresholds (`--nli tuned`) keeps every switch rate. On the fresh set it cuts the "revised" config's false contests from 6 to 0 and keeps 4/4 consistent beliefs (was 2/4). The tuned thresholds are opt-in.
+
 **Retrieval** (GPT-2 layer 8, 50 paraphrase queries): residual−b_dec keys
 get 0.78 top-1, versus 0.50 for pretrained SAE codes.
 
@@ -132,14 +153,19 @@ revision can be ablated.
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-python run_all_tests.py            # 88 offline checks, ~6 s, no downloads
+python run_all_tests.py            # 91 offline checks, ~12 s, no downloads
 python exp_convergence.py          # §4.2, ~30 s on a laptop CPU (GPT-2 + DeBERTa)
 python calibration_study.py --tag qwen2.5-3b   # §4.3, CPU, from saved keys
 python smoke_test_lm_loop.py       # full loop on real GPT-2 hidden states
+python loop_pik_check.py           # combined P(IK) through EpTLoop, both models
+python trust_study.py              # realistic trust tiers, from saved keys
+python tune_nli_thresholds.py      # NLI thresholds (DeBERTa, CPU, ~1.5 min)
+python exp_convergence.py --nli tuned [--data fresh]
+python make_figures.py             # figures/*.png (needs matplotlib)
 ```
 
 `collect_triviaqa.py` and `reword_triviaqa.py` are the only GPU steps. They run on a Colab T4 through
-[`EpstLoop_colab.ipynb`](EpstLoop_colab.ipynb) and saves per-question
+[`EpstLoop_colab.ipynb`](EpstLoop_colab.ipynb) and save per-question
 records and hidden-state keys to `results/`. Everything else runs on a
 laptop CPU.
 
@@ -161,10 +187,16 @@ laptop CPU.
 | `convergence_data.py`, `exp_convergence.py` | §4.2 fact set and experiment |
 | `convergence_data_fresh.py` | §4.2 held-out replication set (`--data fresh`) |
 | `analysis_*.py` | Retrieval and FOK analyses from Reports 3–4 |
+| `loop_pik_check.py` | Combined P(IK) produced by `EpTLoop` on real TriviaQA keys vs the offline study |
+| `trust_study.py` | Poisoned store with per-source and self-computed trust tiers |
+| `tune_nli_thresholds.py` | NLI threshold selection (tune on original §4.2 pairs, test on fresh) |
+| `make_figures.py` | All report figures, from saved results |
+| `docs/ARCHITECTURE.md` | Architecture diagram and code excerpts |
 
 ## Known limitations
 
 - Gates are untrained. Gate mode changes the model's output, but not usefully yet.
 - The thought step is an MLP placeholder, not Quiet-STaR.
 - On TriviaQA each stored belief contains its question's wording, so retrieval is easy (top-1 ≈ 1.00). The reworded study measures the harder case.
-- In §4.2, probe questions reach only 12 of the 20 topics at θ_rel 0.608. Paraphrased evidence is often judged NEUTRAL by NLI, so corrections are reinforced about half the time.
+- In §4.2, probe questions reach only 12 of the 20 topics at θ_rel 0.608. Paraphrased evidence is often judged NEUTRAL by NLI (entailment recall 0.57 at any threshold), so corrections are reinforced about half the time.
+- The trust study's sources are simulated (two sources with chosen error rates); no real provenance data has been tested.

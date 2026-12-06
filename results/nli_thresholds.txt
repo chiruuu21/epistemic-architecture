@@ -1,0 +1,18 @@
+==============================================================================
+                   NLI threshold tuning for reconsolidation                   
+==============================================================================
+  MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli; premise = stored belief, hypothesis = claim
+  pairs per set: contradict 60, entail 70, cross-topic 3510
+  rule: contradiction maximises recall - 5 x false rate; entailment recall - false rate
+  default thresholds: contradiction 0.70, entailment 0.50
+  tuned on the original set: contradiction 0.93, entailment 0.56
+
+  set                   thresholds  C recall  C false  false C (cross)  E recall  E false
+  tune (original set)   default        0.967    0.035        127 / 3510     0.571    0.019
+  tune (original set)   tuned          0.967    0.015         54 / 3510     0.571    0.015
+  held out (fresh set)  default        0.917    0.033        118 / 3510     0.571    0.051
+  held out (fresh set)  tuned          0.850    0.015         55 / 3510     0.529    0.042
+
+  C = CONTRADICTION verdict (contests a belief), E = ENTAILMENT (reinforces it).
+  'false C (cross)' counts cross-topic pairs judged CONTRADICTION: these are the
+  false contests that retrieval's topic check (contest_min_sim) has to block.

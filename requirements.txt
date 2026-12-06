@@ -7,3 +7,5 @@ huggingface_hub==1.33.0
 numpy==2.5.2
 # Only needed for collect_triviaqa.py (downloads TriviaQA); installed on Colab.
 datasets
+# Only needed for make_figures.py.
+matplotlib==3.11.2

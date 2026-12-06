@@ -26,6 +26,7 @@ MODULES = [
     ("test_calibration.py", "Calibration: ECE/AUROC/Platt, TriviaQA matching, graded PIK"),
     ("test_convergence_logic.py", "Trust retrieval, reconsolidation revisions, P(IK) in loop"),
     ("test_reworded.py", "Reworded TriviaQA: rewording checks, duplicate removal, views"),
+    ("test_followups.py", "NLI threshold rule, realistic trust tiers, P(IK) through EpTLoop"),
 ]
 
 WIDTH = 78

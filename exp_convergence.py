@@ -272,6 +272,9 @@ def main():
     global CONTRADICTED, CONSISTENT, UNRELATED
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", choices=["original", "fresh"], default="original")
+    ap.add_argument("--nli", choices=["default", "tuned"], default="default",
+                    help="tuned = thresholds from tune_nli_thresholds.py "
+                         "(results/nli_thresholds.json, fit on the original set)")
     args = ap.parse_args()
     suffix = ""
     if args.data == "fresh":
@@ -286,7 +289,12 @@ def main():
     torch.manual_seed(0)
     lm = GPT2Activations(layer=8)
     enc = load_residual_key_encoder()
-    nli = HFNLIBackend()
+    if args.nli == "tuned":
+        t_c, t_e = json.load(open("results/nli_thresholds.json"))["tuned"]
+        nli = HFNLIBackend(contradiction_threshold=t_c, entailment_threshold=t_e)
+        suffix += "_nlituned"
+    else:
+        nli = HFNLIBackend()
     codes = encode_all(lm, enc)
 
     out, p = [], None
