@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import json
 
+import numpy as np
 import torch
 
 from belief_gate import ResidualKeyEncoder, TopKSAEEncoder
@@ -136,14 +137,24 @@ def load_pretrained_sae(repo_id: str = DEFAULT_REPO, hook_point: str = DEFAULT_H
 
 
 def load_residual_key_encoder(repo_id: str = DEFAULT_REPO, hook_point: str = DEFAULT_HOOK,
-                              device: str | torch.device = "cpu") -> ResidualKeyEncoder:
+                              device: str | torch.device = "cpu",
+                              projection: str | None = None) -> ResidualKeyEncoder:
     """Dense residual keys centered on this SAE's b_dec -- the geometric
     median of the layer's activations over OpenWebText (cfg
     b_dec_init_method), i.e. a corpus center estimated on outside data.
-    Only b_dec is used; the SAE's encoder and decoder are not."""
+    Only b_dec is used; the SAE's encoder and decoder are not.
+
+    projection: path to a key_projection_<tag>.npz from
+    train_key_projection.py (trained on TriviaQA keys of the same model and
+    layer). Applied after centring: key = ((z - b_dec) / scale) @ M."""
     hook_layer(hook_point)
     cfg, tensors = load_sae_tensors(repo_id, hook_point)
-    enc = ResidualKeyEncoder(cfg["d_in"], center=tensors["b_dec"])
+    P, scale, src = None, 1.0, f"{cfg.get('model_name', '?')}:{hook_point} residual - b_dec"
+    if projection is not None:
+        z = np.load(projection)
+        P, scale = torch.from_numpy(z["M"].astype(np.float32)), float(z["scale"])
+        src += f", projected ({str(z['variant'])}, {projection})"
+    enc = ResidualKeyEncoder(cfg["d_in"], center=tensors["b_dec"], projection=P, scale=scale)
     enc.hook_point = hook_point
-    enc.source = f"{cfg.get('model_name', '?')}:{hook_point} residual - b_dec"
+    enc.source = src
     return enc.to(device)

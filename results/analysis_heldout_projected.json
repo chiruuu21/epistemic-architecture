@@ -1,0 +1,12 @@
+{
+ "keys": "projected",
+ "source": "gpt2-small:blocks.8.hook_resid_pre residual - b_dec, projected (full, results/key_projection_gpt2.npz)",
+ "theta_rel": 0.5226871371269226,
+ "theta_rel_heldout_median": 0.5232423543930054,
+ "theta_rel_heldout_range": [
+  0.5063314378261566,
+  0.5546485856175424
+ ],
+ "contest_min_sim": 0.6351170539855957,
+ "pooled_auroc": 0.8868
+}

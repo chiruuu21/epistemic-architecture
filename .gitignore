@@ -33,3 +33,6 @@ epstloop_results.zip
 # Progress reports and guides (kept local)
 *.docx
 ~$*.docx
+
+# Downloaded datasets and saved model vectors (large; rebuilt by scripts)
+data/

@@ -1,0 +1,193 @@
+{
+ "rows": {
+  "mean, every token (current)": {
+   "theta": 0.9123187528381348,
+   "theta_contest": 0.9364498124847412,
+   "cal": {
+    "evidence_hit": 0.5888888888888889,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.02666666666666667
+   },
+   "test": {
+    "evidence_hit": 0.584,
+    "cross_topic": 0.050666666666666665,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.06133333333333333
+   }
+  },
+  "mean": {
+   "theta": 0.9123209557291037,
+   "theta_contest": 0.9364486670039811,
+   "cal": {
+    "evidence_hit": 0.5888888888888889,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.02666666666666667
+   },
+   "test": {
+    "evidence_hit": 0.584,
+    "cross_topic": 0.050666666666666665,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.06133333333333333
+   }
+  },
+  "mean, TriviaQA P": {
+   "theta": 0.8847842618586037,
+   "theta_contest": 0.9029500269167232,
+   "cal": {
+    "evidence_hit": 0.6066666666666667,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.03333333333333333,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.6133333333333333,
+    "cross_topic": 0.04733333333333333,
+    "probe_reach": 0.02666666666666667,
+    "unrelated_flag": 0.056
+   }
+  },
+  "mean, hard P": {
+   "theta": 0.604144919748901,
+   "theta_contest": 0.6603848905461729,
+   "cal": {
+    "evidence_hit": 0.9911111111111112,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.98,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.9884444444444445,
+    "cross_topic": 0.05333333333333334,
+    "probe_reach": 0.9813333333333333,
+    "unrelated_flag": 0.06666666666666667
+   }
+  },
+  "subject": {
+   "theta": 0.9187038083375141,
+   "theta_contest": 0.9774909731434804,
+   "cal": {
+    "evidence_hit": 0.8622222222222222,
+    "cross_topic": 0.011666666666666667,
+    "probe_reach": 0.24666666666666667,
+    "unrelated_flag": 0.006666666666666667
+   },
+   "test": {
+    "evidence_hit": 0.8488888888888889,
+    "cross_topic": 0.04733333333333333,
+    "probe_reach": 0.30133333333333334,
+    "unrelated_flag": 0.04533333333333334
+   }
+  },
+  "subject, hard P": {
+   "theta": 0.6615337828998609,
+   "theta_contest": 0.7832507031161765,
+   "cal": {
+    "evidence_hit": 0.9933333333333333,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.9733333333333334,
+    "unrelated_flag": 0.013333333333333334
+   },
+   "test": {
+    "evidence_hit": 0.9911111111111112,
+    "cross_topic": 0.058,
+    "probe_reach": 0.9626666666666667,
+    "unrelated_flag": 0.07733333333333334
+   }
+  },
+  "mean+subject": {
+   "theta": 0.8617527554328673,
+   "theta_contest": 0.8997697085742143,
+   "cal": {
+    "evidence_hit": 0.8666666666666667,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.12,
+    "unrelated_flag": 0.013333333333333334
+   },
+   "test": {
+    "evidence_hit": 0.8657777777777778,
+    "cross_topic": 0.051333333333333335,
+    "probe_reach": 0.11733333333333333,
+    "unrelated_flag": 0.058666666666666666
+   }
+  },
+  "mean+subject, hard P": {
+   "theta": 0.6082983510898018,
+   "theta_contest": 0.6561993899869787,
+   "cal": {
+    "evidence_hit": 0.9977777777777778,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.9933333333333333,
+    "unrelated_flag": 0.006666666666666667
+   },
+   "test": {
+    "evidence_hit": 0.9973333333333333,
+    "cross_topic": 0.03866666666666667,
+    "probe_reach": 0.976,
+    "unrelated_flag": 0.04533333333333334
+   }
+  },
+  "mean, every token + rule C": {
+   "theta": 0.9123187528381348,
+   "theta_contest": 0.9364498124847412,
+   "cal": {
+    "evidence_hit": 0.5777777777777777,
+    "cross_topic": 0.0,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.0
+   },
+   "test": {
+    "evidence_hit": 0.5813333333333334,
+    "cross_topic": 0.0006666666666666666,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.0026666666666666666
+   }
+  },
+  "mean+subject + rule C": {
+   "theta": 0.8617527554328673,
+   "theta_contest": 0.8997697085742143,
+   "cal": {
+    "evidence_hit": 0.8555555555555555,
+    "cross_topic": 0.0,
+    "probe_reach": 0.12,
+    "unrelated_flag": 0.0
+   },
+   "test": {
+    "evidence_hit": 0.864,
+    "cross_topic": 0.0013333333333333333,
+    "probe_reach": 0.11733333333333333,
+    "unrelated_flag": 0.005333333333333333
+   }
+  },
+  "mean+subject, hard P + rule C": {
+   "theta": 0.6082983510898018,
+   "theta_contest": 0.6561993899869787,
+   "cal": {
+    "evidence_hit": 0.9777777777777777,
+    "cross_topic": 0.0,
+    "probe_reach": 0.9733333333333334,
+    "unrelated_flag": 0.0
+   },
+   "test": {
+    "evidence_hit": 0.992,
+    "cross_topic": 0.0033333333333333335,
+    "probe_reach": 0.9733333333333334,
+    "unrelated_flag": 0.008
+   }
+  }
+ },
+ "hard_projection": {
+  "mean": {
+   "val_loss": 0.005519191018330538,
+   "val_loss_untrained": 2.0043512727289845,
+   "step": 320
+  },
+  "subj": {
+   "val_loss": 0.008687205480815205,
+   "val_loss_untrained": 0.12365327170118487,
+   "step": 400
+  }
+ },
+ "max_cross": 0.02
+}

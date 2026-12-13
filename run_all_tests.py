@@ -27,6 +27,8 @@ MODULES = [
     ("test_convergence_logic.py", "Trust retrieval, reconsolidation revisions, P(IK) in loop"),
     ("test_reworded.py", "Reworded TriviaQA: rewording checks, duplicate removal, views"),
     ("test_followups.py", "NLI threshold rule, realistic trust tiers, P(IK) through EpTLoop"),
+    ("test_projected_keys.py", "Trained keys in the loop: encoder, linearity, thresholds"),
+    ("test_key_parts.py", "Richer keys: subject finding, key bench, store filter, observe_key"),
 ]
 
 WIDTH = 78

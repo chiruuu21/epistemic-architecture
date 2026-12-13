@@ -1,0 +1,43 @@
+keys: gpt2-small:blocks.8.hook_resid_pre residual - b_dec, projected (full, results/key_projection_gpt2.npz)
+==============================================================================
+1. Held-out threshold (Report 3 rule: 75th pct of unrelated pooled cosine)
+==============================================================================
+  theta_rel: in-sample 0.523; held-out median 0.523 [0.506, 0.555]
+  metric                               in-sample     held-out median [2.5-97.5%]
+  FOK fires, related tokens                 0.43        0.42 [0.29, 0.58]
+  FOK fires, unrelated tokens               0.84        0.83 [0.67, 0.97]
+  PIK AUROC (tokens)                        0.69        0.68 [0.60, 0.74]
+  FOK fires at last token, related          0.16        0.16 [0.04, 0.28]
+  FOK fires at last token, unrelated        0.74        0.76 [0.48, 0.92]
+
+==============================================================================
+2. FOK fire rate by token position (theta_rel 0.523, related prompts)
+==============================================================================
+  position (from first scored token)      related  unrelated    n
+  3                                          0.82       0.90   50
+  4                                          0.70       0.92   50
+  5                                          0.62       0.84   50
+  6                                          0.50       0.78   50
+  7                                          0.38       0.81   50
+  8                                          0.32       0.78   50
+  9                                          0.28       0.83   50
+  10                                         0.30       0.88   47
+  11                                         0.28       0.50   43
+  12                                         0.27       0.00   33
+  13                                         0.36        nan   25
+  14                                         0.12        nan   16
+  related: first 3 scored tokens 0.71 vs later tokens 0.32
+
+==============================================================================
+3. Graded vs binary PIK (token-level AUROC related vs unrelated, held-out theta)
+==============================================================================
+  binary                 token AUROC 0.686   last-token (prompt) AUROC 0.758
+  graded, tau=0.02       token AUROC 0.774   last-token (prompt) AUROC 0.886
+  graded, tau=0.05       token AUROC 0.774   last-token (prompt) AUROC 0.887
+  graded, tau=0.1        token AUROC 0.774   last-token (prompt) AUROC 0.887
+  Pooled-cosine AUROC (upper bound for any monotone map of it): 0.887
+
+==============================================================================
+4. Contest gate (rule: highest unrelated prompt's pooled cosine)
+==============================================================================
+  contest_min_sim 0.635  (raw keys give 0.697, the 0.70 used in exp_convergence.py)

@@ -11,6 +11,17 @@ cross-talk, false contests and RIF side-effects are measured, not assumed.
     python exp_convergence.py               # ~2 min on a laptop CPU
     python exp_convergence.py --data fresh  # held-out replication set
                                             # (convergence_data_fresh.py)
+    python exp_convergence.py --data cf200 --keys projected  # CounterFact,
+        200 or 500 topics (convergence_data_counterfact.py); prints the pass
+        criteria fixed before the first run (CF_CRITERIA)
+    python exp_convergence.py --data cf200 --keys hard [--rule-c]
+        mean + subject keys with the hard-trained projections and thresholds
+        from key_variants.py; --rule-c: a belief is only retrieved when the
+        context names the same subject
+    python exp_convergence.py --keys projected  # trained key projection
+        theta_rel and the contest gate come from
+        results/analysis_heldout_projected.json (same rules as the raw-key
+        values, applied on the 50+50 prompt set, never on these facts)
 
 PIPELINE (real components end to end, nothing mocked)
   keys      GPT-2 small layer 8, residual - b_dec (ResidualKeyEncoder;
@@ -44,6 +55,7 @@ CONFIGURATIONS (one ablation each; all values fixed before the first run)
 
 from __future__ import annotations
 
+import functools
 import json
 import random
 import time
@@ -82,35 +94,75 @@ CONFIGS = [
 # Added AFTER the first run, to address the two failures its section B
 # exposed (trust ranking crossing topics; RIF taxing bystanders at cos ~0.6).
 # Reported separately and labelled post hoc.
-POSTHOC = [
-    ("revised, lineage", dict(REVISED, rank="lineage")),
-    ("revised, RIF floor", dict(REVISED, rif_min_sim=THETA_REL)),
-    ("revised, both", dict(REVISED, rank="lineage", rif_min_sim=THETA_REL)),
-    ("paper, both", dict(BASE, rank="lineage", rif_min_sim=THETA_REL)),
-    # added after the second run: NLI calls ~4% of unrelated pairs
-    # CONTRADICTION, while key cosine separates same-topic from cross-topic
-    # evidence at AUROC 0.99 -- so retrieval must vouch for the topic before
-    # NLI may contest. 0.70 was chosen ON THIS SET (sweep in section E).
-    ("revised, both + gate", dict(REVISED, rank="lineage", rif_min_sim=THETA_REL,
-                                  contest_min_sim=THETA_CONTEST)),
+def posthoc_configs(theta_rel, theta_contest):
+    return [
+        ("revised, lineage", dict(REVISED, rank="lineage")),
+        ("revised, RIF floor", dict(REVISED, rif_min_sim=theta_rel)),
+        ("revised, both", dict(REVISED, rank="lineage", rif_min_sim=theta_rel)),
+        ("paper, both", dict(BASE, rank="lineage", rif_min_sim=theta_rel)),
+        # added after the second run: NLI calls ~4% of unrelated pairs
+        # CONTRADICTION, while key cosine separates same-topic from cross-topic
+        # evidence at AUROC 0.99 -- so retrieval must vouch for the topic before
+        # NLI may contest. 0.70 was chosen ON THIS SET (sweep in section E).
+        ("revised, both + gate", dict(REVISED, rank="lineage", rif_min_sim=theta_rel,
+                                      contest_min_sim=theta_contest)),
+    ]
+
+
+POSTHOC = posthoc_configs(THETA_REL, THETA_CONTEST)
+
+
+# CounterFact sets: pass criteria fixed (and approved) before the first run.
+# All on "revised, both + gate". reach = share of contradicted topics whose
+# probe reaches the belief at t0; false-contest rate is per context seen.
+CF_CONFIG = "revised, both + gate"
+CF_CRITERIA = [
+    ("1 probe reaches >= 80% of topics", lambda s, n_ctx: s["n_reach"] / len(CONTRADICTED) >= 0.80),
+    ("2 >= 90% of reached topics switch to the correction by t3", lambda s, n_ctx: s["switch_reach"][-1] >= 0.90),
+    ("3 false contests <= 2% of contexts", lambda s, n_ctx: s["false_contests"] / n_ctx <= 0.02),
+    ("4 >= 90% of reached consistent beliefs kept", lambda s, n_ctx:
+        int(s["C_keep"].split("/")[0]) >= 0.9 * max(int(s["C_keep"].split("/")[1]), 1)),
 ]
 
 
 # -- features, computed once ------------------------------------------------
 
 def encode_all(lm, enc):
+    """codes: per-token keys (S, D); raw: the residuals they came from, which
+    is what the loop is fed (it applies the encoder itself)."""
     texts = set()
     for item in CONTRADICTED + CONSISTENT:
         texts |= {item["A"], item["probe"], *item["B"]}
     for ctxs in UNRELATED:
         texts |= set(ctxs)
-    codes = {}
+    codes, raw = {}, {}
     for t in sorted(texts):
-        codes[t] = enc(lm.resid(t).to(enc.device)).float()  # (S, D), BOS dropped
+        raw[t] = lm.resid(t).to(enc.device).float()  # (S, D), BOS dropped
+        codes[t] = enc(raw[t]).float()
+    codes["__raw__"] = raw
     return codes
 
 
+RULE_C = False
+
+
+@functools.lru_cache(maxsize=None)
+def _subj(text):
+    from key_parts import subject_text
+    return (subject_text(text) or "").lower()
+
+
+def allow_for(text):
+    """Rule C: only beliefs that name the same subject as `text`."""
+    if not RULE_C:
+        return None
+    s = _subj(text) or "~no subject~"
+    return lambda e: _subj(e.content_text or "") == s
+
+
 def key(codes, text):
+    if "__keys__" in codes:
+        return codes["__keys__"][text]
     return codes[text].mean(0).cpu().numpy()
 
 
@@ -143,7 +195,8 @@ def run_config(cfg, codes, enc, nli, seed=0, theta=THETA_REL):
         out = {"A": [], "C": []}
         for kind, items, ids in (("A", CONTRADICTED, A_ids), ("C", CONSISTENT, C_ids)):
             for item, root in zip(items, ids):
-                hit = store.peek(key(codes, item["probe"]), day, min_sim=theta, rank=cfg["rank"])
+                hit = store.peek(key(codes, item["probe"]), day, min_sim=theta, rank=cfg["rank"],
+                                 allow=allow_for(item["probe"]))
                 if hit is None or hit[2] <= 0.0:
                     out[kind].append("none")  # nothing relevant, or only a dead (SUPERSEDED) entry
                     continue
@@ -179,7 +232,10 @@ def run_config(cfg, codes, enc, nli, seed=0, theta=THETA_REL):
         rng.shuffle(stream)
         for kind, idx, text in stream:
             loop.reset_generation()
-            loop.step(codes[text][None].to(loop.device) + enc.center, t_now=turn)
+            if "__keys__" in codes:
+                loop.observe_key(codes["__keys__"][text], t_now=turn, allow=allow_for(text))
+            else:
+                loop.step(codes["__raw__"][text][None].to(loop.device), t_now=turn)
             flagged = loop.pending_flagged
             if cfg["recon"]:
                 summ = loop.finish_generation(
@@ -269,41 +325,93 @@ def nli_ceiling(nli):
 
 def main():
     import argparse
-    global CONTRADICTED, CONSISTENT, UNRELATED
+    global CONTRADICTED, CONSISTENT, UNRELATED, POSTHOC, RULE_C
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", choices=["original", "fresh"], default="original")
+    ap.add_argument("--data", choices=["original", "fresh", "cf200", "cf500"], default="original")
     ap.add_argument("--nli", choices=["default", "tuned"], default="default",
                     help="tuned = thresholds from tune_nli_thresholds.py "
                          "(results/nli_thresholds.json, fit on the original set)")
+    ap.add_argument("--keys", choices=["raw", "projected", "hard"], default="raw",
+                    help="projected = TriviaQA key projection; hard = mean + subject keys with "
+                         "the hard-trained projections (key_variants.py)")
+    ap.add_argument("--model", default="gpt2",
+                    help="gpt2 (live), or a tag with saved vectors from collect_key_parts.py "
+                         "(data/key_parts_<tag>.npz; needs --keys hard)")
+    ap.add_argument("--rule-c", action="store_true",
+                    help="only retrieve beliefs naming the context's subject (needs --keys hard)")
     args = ap.parse_args()
     suffix = ""
     if args.data == "fresh":
         # same frozen settings, facts never used for tuning
         from convergence_data_fresh import CONSISTENT, CONTRADICTED, UNRELATED
         suffix = "_fresh"
+    elif args.data.startswith("cf"):
+        from convergence_data_counterfact import build
+        CONTRADICTED, CONSISTENT, UNRELATED = build(int(args.data[2:]), seed=0)
+        suffix = f"_{args.data}"
 
     from lm_hook import GPT2Activations
     from sae_loader import load_residual_key_encoder
 
     t0 = time.time()
     torch.manual_seed(0)
-    lm = GPT2Activations(layer=8)
-    enc = load_residual_key_encoder()
+    lm = GPT2Activations(layer=8) if args.model == "gpt2" else None
+    theta, contest = THETA_REL, THETA_CONTEST
+    if args.rule_c and args.keys != "hard":
+        ap.error("--rule-c needs --keys hard (sentence-level retrieval)")
+    if args.model != "gpt2" and args.keys != "hard":
+        ap.error("models other than gpt2 run from saved vectors: needs --keys hard")
+    RULE_C = args.rule_c
+    if args.keys == "hard":
+        kv = json.load(open(f"results/key_variants_{args.model}.json"))["rows"]["mean+subject, hard P"]
+        theta, contest = kv["theta"], kv["theta_contest"]
+        POSTHOC = posthoc_configs(theta, contest)
+        suffix += "_hardkeys" + ("_rulec" if RULE_C else "")
+        if args.model == "gpt2":
+            enc = load_residual_key_encoder()
+        else:
+            from belief_gate import ResidualKeyEncoder
+            from key_variants import saved_parts
+            parts_fn, meta = saved_parts(args.model)
+            enc = ResidualKeyEncoder(meta["d"])
+            enc.source = f"{meta['model']} layer {meta['layer']}, centre: {meta['center']}"
+            suffix += f"_{args.model}"
+    elif args.keys == "projected":
+        enc = load_residual_key_encoder(projection="results/key_projection_gpt2.npz")
+        th = json.load(open("results/analysis_heldout_projected.json"))
+        theta, contest = th["theta_rel"], th["contest_min_sim"]
+        POSTHOC = posthoc_configs(theta, contest)
+        suffix += "_projkeys"
+    else:
+        enc = load_residual_key_encoder()
     if args.nli == "tuned":
         t_c, t_e = json.load(open("results/nli_thresholds.json"))["tuned"]
         nli = HFNLIBackend(contradiction_threshold=t_c, entailment_threshold=t_e)
         suffix += "_nlituned"
     else:
         nli = HFNLIBackend()
-    codes = encode_all(lm, enc)
+    codes = encode_all(lm, enc) if lm is not None else {"__raw__": {}}
+    if args.keys == "hard":
+        from key_parts import encode_parts
+        from key_variants import KeySpace
+        texts = sorted({t for it in CONTRADICTED + CONSISTENT for t in (it["A"], it["probe"], *it["B"])}
+                       | {t for ctxs in UNRELATED for t in ctxs})
+        hp = np.load(f"results/key_projection_hard_{args.model}.npz")
+        ks = KeySpace(("mean", "subj"), {
+            "mean": (hp["M_mean"].astype(np.float32), float(hp["scale_mean"])),
+            "subj": (hp["M_subj"].astype(np.float32), float(hp["scale_subj"]))})
+        K = ks(encode_parts(lm, enc, texts) if lm is not None else parts_fn(texts))
+        codes["__keys__"] = {t: K[i] for i, t in enumerate(texts)}
+        enc.source += " -> mean + subject keys, hard-trained projections" + (", rule C" if RULE_C else "")
 
     out, p = [], None
     p = out.append
     p("=" * W)
     p(f"Experiment 4.2: belief convergence under contradicting evidence"
-      f"{' (fresh set)' if suffix else ''}".center(W))
+      f"{'' if args.data == 'original' else f' ({args.data} set)'}".center(W))
     p("=" * W)
-    p(f"  GPT-2 small layer 8, residual - b_dec keys, context retrieval, theta_rel {THETA_REL}")
+    p(f"  {'GPT-2 small layer 8' if lm is not None else args.model}, keys: {enc.source}")
+    p(f"  context retrieval, theta_rel {theta:.3f}, contest gate {contest:.3f}")
     p(f"  NLI {nli.model_id.split('/')[-1]} (contradiction >= {nli.contradiction_threshold}, "
       f"entailment >= {nli.entailment_threshold})")
     p(f"  store: {len(CONTRADICTED)} contradicted beliefs A (INFERRED, w 0.8), "
@@ -316,12 +424,14 @@ def main():
     p(f"  A vs its B evidence judged CONTRADICTION: {c_rate:.2f} of {3 * len(CONTRADICTED)}")
     p(f"  consistent belief vs agreeing evidence:   ENTAILMENT {e_rate:.2f}, "
       f"CONTRADICTION {e_false:.2f} of {3 * len(CONSISTENT)}")
-    for a, b, l in misses:
+    for a, b, l in misses[:10]:
         p(f"    missed: {a!r} vs {b!r} -> {l}")
+    if len(misses) > 10:
+        p(f"    ... and {len(misses) - 10} more")
 
     results, summaries = {}, {}
     for name, cfg in CONFIGS + POSTHOC:
-        results[name] = run_config(cfg, codes, enc, nli)
+        results[name] = run_config(cfg, codes, enc, nli, theta=theta)
         summaries[name] = summarise(results[name])
 
     s0 = summaries["paper"]
@@ -380,9 +490,12 @@ def main():
 
     p("\nE. Threshold sensitivity (theta_rel also sets the RIF floor where used)")
     gated = dict(POSTHOC)["revised, both + gate"]
-    sweep = [("revised", REVISED, th, None) for th in (0.55, THETA_REL, 0.66)]
-    sweep += [("both + gate", gated, th, THETA_CONTEST) for th in (0.55, THETA_REL, 0.66)]
-    sweep += [("both + gate", gated, THETA_REL, g) for g in (0.65, 0.75, 0.80)]
+    # raw keys: the original grid; other key spaces: the same offsets
+    ths = (0.55, THETA_REL, 0.66) if args.keys == "raw" else (theta - 0.05, theta, theta + 0.05)
+    gs = (0.65, 0.75, 0.80) if args.keys == "raw" else (contest - 0.05, contest + 0.05, contest + 0.10)
+    sweep = [("revised", REVISED, th, None) for th in ths]
+    sweep += [("both + gate", gated, th, contest) for th in ths]
+    sweep += [("both + gate", gated, theta, g) for g in gs]
     p(f"  {'config':<16}{'contest':>8}" + f"{'theta_rel':>10}{'detect A':>10}{'switch t3':>10}"
       f"{'false contests':>15}{'unrelated flags':>16}{'off-target':>11}")
     for cname, cfg, th, g in sweep:
@@ -392,6 +505,17 @@ def main():
         p(f"  {cname:<16}{('-' if g is None else f'{g:.2f}'):>8}{th:>10.3f}{s['A_detect']:>10.2f}{s['switch_reach'][-1]:>10.2f}{s['false_contests']:>15}"
           f"{s['unrelated_flags']:>16}{s['off_target_flags']:>11}")
 
+    criteria = None
+    if args.data.startswith("cf"):
+        n_ctx = TURNS * (len(CONTRADICTED) + len(CONSISTENT) + len(UNRELATED))
+        s = summaries[CF_CONFIG]
+        criteria = {name: bool(f(s, n_ctx)) for name, f in CF_CRITERIA}
+        p(f"\nF. Pass criteria (fixed before the first run), config '{CF_CONFIG}'")
+        p(f"  reach {s['n_reach']}/{len(CONTRADICTED)}, switch t3 {s['switch_reach'][-1]:.2f}, "
+          f"false contests {s['false_contests']}/{n_ctx}, consistent kept {s['C_keep']}")
+        for name, ok in criteria.items():
+            p(f"  [{'PASS' if ok else 'FAIL'}] {name}")
+
     p(f"\n  {time.time() - t0:.0f}s")
     text = "\n".join(out)
     print(text)
@@ -400,7 +524,7 @@ def main():
     js = {name: {k: (dict(v) if isinstance(v, Counter) else v) for k, v in s.items()}
           for name, s in summaries.items()}
     with open(f"results/exp_convergence{suffix}.json", "w") as f:
-        json.dump({"theta_rel": THETA_REL, "configs": dict(CONFIGS + POSTHOC), "summaries": js,
+        json.dump({"criteria": criteria, "theta_rel": theta, "contest_min_sim": contest, "keys": enc.source, "configs": dict(CONFIGS + POSTHOC), "summaries": js,
                    "trajectories": {n: r["traj"] for n, r in results.items()}},
                   f, indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
 

@@ -1,7 +1,8 @@
 ==============================================================================
        Experiment 4.2: belief convergence under contradicting evidence        
 ==============================================================================
-  GPT-2 small layer 8, residual - b_dec keys, context retrieval, theta_rel 0.608
+  GPT-2 small layer 8, keys: gpt2-small:blocks.8.hook_resid_pre residual - b_dec
+  context retrieval, theta_rel 0.608, contest gate 0.700
   NLI DeBERTa-v3-base-mnli-fever-anli (contradiction >= 0.7, entailment >= 0.5)
   store: 20 contradicted beliefs A (INFERRED, w 0.8), 10 consistent (VERIFIED, w 0.8)
   3 turns, each: 20 B-evidence + 10 agreeing + 10 unrelated contexts, shuffled; 1 turn = 1 day
@@ -112,4 +113,4 @@ E. Threshold sensitivity (theta_rel also sets the RIF floor where used)
   both + gate         0.75     0.608      0.98      1.00              0              11         20
   both + gate         0.80     0.608      0.98      0.92              0              11         20
 
-  26s
+  31s

@@ -1,5 +1,7 @@
 {
  "theta_rel": 0.608,
+ "contest_min_sim": 0.7,
+ "keys": "gpt2-small:blocks.8.hook_resid_pre residual - b_dec",
  "configs": {
   "paper": {
    "rank": "cosine",

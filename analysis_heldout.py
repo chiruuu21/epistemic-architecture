@@ -5,6 +5,9 @@ layer 8. Report 3's caveat was that theta_rel = 0.608 was chosen on the
 same prompts it was scored on. Runs on CPU or MPS in a few minutes:
 
     python analysis_heldout.py
+    python analysis_heldout.py --keys projected   # trained key projection
+        (writes results/analysis_heldout_projected.{txt,json}, whose
+        theta_rel and contest_min_sim exp_convergence.py --keys projected uses)
 
 1. HELD-OUT THRESHOLD. 200 random splits of the prompts into halves
    (25 related + 25 unrelated each). On the calibration half theta_rel is
@@ -21,9 +24,19 @@ same prompts it was scored on. Runs on CPU or MPS in a few minutes:
 
 3. GRADED vs BINARY PIK. Token-level PIK AUROC (related vs unrelated)
    with the paper's binary weff and with confidence="graded".
+
+4. CONTEST GATE (rule fixed before the projected-key convergence run).
+   exp_convergence.py's contest gate (0.70) was chosen post hoc on raw
+   keys; on this set it sits at the highest unrelated prompt's pooled
+   cosine (0.697). For other key spaces the gate is set by that rule:
+   contest_min_sim = max over unrelated prompts of the pooled cosine.
 """
 
 from __future__ import annotations
+
+import argparse
+import json
+import sys
 
 import numpy as np
 import torch
@@ -60,9 +73,26 @@ def run_loop(enc, keys, beliefs, states, theta, confidence="binary", tau=0.05):
     return out
 
 
-def main():
+class _Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, s):
+        for st in self.streams:
+            st.write(s)
+
+    def flush(self):
+        for st in self.streams:
+            st.flush()
+
+
+PROJECTION = "results/key_projection_gpt2.npz"
+
+
+def main(keys_kind="raw"):
     lm = GPT2Activations(layer=hook_layer(DEFAULT_HOOK))
-    enc = load_residual_key_encoder()
+    enc = load_residual_key_encoder(projection=PROJECTION if keys_kind == "projected" else None)
+    print(f"keys: {enc.source}")
     beliefs = [b for b, _ in PAIRS] + DISTRACTORS
     related = [q for _, q in PAIRS]
     prompts = related + UNRELATED
@@ -149,7 +179,31 @@ def main():
     print("  Pooled-cosine AUROC (upper bound for any monotone map of it): "
           f"{auroc(pooled[is_rel], pooled[~is_rel]):.3f}")
 
+    contest = float(pooled[~is_rel].max())
+    print("\n" + "=" * W)
+    print("4. Contest gate (rule: highest unrelated prompt's pooled cosine)")
+    print("=" * W)
+    print(f"  contest_min_sim {contest:.3f}  (raw keys give 0.697, the 0.70 used in exp_convergence.py)")
+    return {"keys": keys_kind, "source": enc.source, "theta_rel": theta_in,
+            "theta_rel_heldout_median": float(np.median(thetas)),
+            "theta_rel_heldout_range": [float(np.percentile(thetas, 2.5)), float(np.percentile(thetas, 97.5))],
+            "contest_min_sim": contest,
+            "pooled_auroc": float(auroc(pooled[is_rel], pooled[~is_rel]))}
+
 
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--keys", choices=["raw", "projected"], default="raw")
+    args = ap.parse_args()
     torch.manual_seed(0)
-    main()
+    if args.keys == "raw":
+        main()
+    else:
+        with open("results/analysis_heldout_projected.txt", "w") as f:
+            out, sys.stdout = sys.stdout, _Tee(sys.stdout, f)
+            try:
+                res = main("projected")
+            finally:
+                sys.stdout = out
+        with open("results/analysis_heldout_projected.json", "w") as f:
+            json.dump(res, f, indent=1)

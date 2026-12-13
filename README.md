@@ -90,7 +90,7 @@ splits:
 - Qwen passes all four criteria: the coverage loss from rewording is cut by two thirds and system accuracy rises 5 points, with calibration intact and no harm to the easy condition.
 - GPT-2 fails the coverage criterion as written, because its baseline already almost never fell back on stored facts. Its error was the opposite one (answering from the store when nothing relevant was stored), and that improves from 15% to 54% correct rejections.
 - **Out of domain** (GPT-2): on the 60 hand-written convergence topics, which share nothing with TriviaQA, the same map raises a probe question's match to its belief from cosine 0.44 to 0.58 and related-vs-unrelated AUROC from 0.968 to 0.998.
-- Caveats: test questions were reworded by the same model as the training ones; the out-of-domain check has not been run for Qwen (needs a GPU); the map is not yet wired into `EpTLoop`, whose thresholds (θ_rel 0.608) were fit in the raw key space.
+- Caveats: test questions were reworded by the same model as the training ones; the out-of-domain check has not been run for Qwen (needs a GPU). The GPT-2 map is now used inside `EpTLoop` for §4.2 (below).
 
 **§4.2 Convergence** (20 contradicted beliefs, 10 consistent beliefs, 10
 unrelated contexts, 3 turns; [results/exp_convergence.txt](results/exp_convergence.txt))
@@ -108,6 +108,19 @@ unrelated contexts, 3 turns; [results/exp_convergence.txt](results/exp_convergen
 - **NLI cannot judge whether two sentences are on the same topic.** DeBERTa-v3-base labels about 4% of completely unrelated pairs CONTRADICTION. Key cosine separates same-topic from cross-topic evidence at AUROC 0.99, so retrieval has to vouch for the topic before NLI may contest anything (`contest_min_sim`).
 - **RIF taxes bystanders.** In this key space every belief's 5 nearest neighbours sit near cosine 0.6, so the paper's RIF lowers unrelated beliefs on every retrieval. A competitor floor (`rif_min_sim`) limits it to real competitors.
 - The post-hoc settings were chosen on this fact set, so they were re-tested on a **fresh set** ([`convergence_data_fresh.py`](convergence_data_fresh.py): 20 + 10 + 10 new facts, written with pass criteria before the first run, settings unchanged; `python exp_convergence.py --data fresh`, [results](results/exp_convergence_fresh.txt)). All criteria pass. Paper as written: 0/14. Revised + lineage + RIF floor + gate: 14/14 switched, 0 false contests, 4/4 consistent beliefs kept. The pre-planned "revised" config again crossed topics (6 false contests, 2 of 4 consistent beliefs lost), confirming lineage ranking is needed. The contest gate never fired on this set, so lineage ranking alone was enough here and the gate is not yet shown to help beyond the original set.
+
+**Trained keys inside the loop** (`--keys projected`; [results](results/exp_convergence_projkeys.txt), [fresh](results/exp_convergence_fresh_projkeys.txt)).
+The GPT-2 key projection, trained on TriviaQA only, is applied inside `EpTLoop` (`ResidualKeyEncoder(projection=...)`). Thresholds were re-fit with the rules already used for raw keys, on the separate 50+50 prompt set ([`analysis_heldout.py --keys projected`](results/analysis_heldout_projected.txt)): θ_rel = 75th percentile of unrelated prompts' best match (0.608 → 0.523); contest gate = the highest unrelated match (this rule gives 0.697 for raw keys, the 0.70 used above; 0.635 for projected). The rule was fixed before the convergence runs. On that set, related-vs-unrelated AUROC rises from 0.843 to 0.887. Config "revised + lineage + RIF floor + gate":
+
+| | Original set, raw → trained keys | Fresh set, raw → trained keys |
+|---|---|---|
+| Topics the probe reaches | 12 → **20** / 20 | 14 → **19** / 20 |
+| Probe answers with the correction (t3) | 12 → **20** | 14 → **19** |
+| Retrievals triggered by the 30 unrelated contexts | 11 → **3** | 12 → 9 |
+| Consistent beliefs kept | 3/4 → **9/9** reached | 4/4 → **9/9** reached |
+| False contests | 1 → **0** | 0 → 0 |
+
+On the fresh set one probe question retrieves another topic's belief. The paper's unrevised loop still does not converge with trained keys (1/20 and 2/19 switched), so the retrieval revisions remain necessary. The tuned NLI thresholds give the same picture (`--keys projected --nli tuned`).
 
 **Combined P(IK) inside the loop** ([`loop_pik_check.py`](loop_pik_check.py), [results](results/loop_pik_check.txt)).
 The real `EpTLoop` holds the 1,390 stored TriviaQA beliefs and loads the P(IK) map and θ_rel saved by the study. It then answers the 1,390 test questions. Its decisions and answers match the offline study on every question, and its P(IK) is within 5e-6. ECE from the loop's own output: 0.011 (GPT-2 small), 0.019 (Qwen2.5-3B).
@@ -153,7 +166,7 @@ revision can be ablated.
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-python run_all_tests.py            # 91 offline checks, ~12 s, no downloads
+python run_all_tests.py            # 95 offline checks, ~12 s, no downloads
 python exp_convergence.py          # §4.2, ~30 s on a laptop CPU (GPT-2 + DeBERTa)
 python calibration_study.py --tag qwen2.5-3b   # §4.3, CPU, from saved keys
 python smoke_test_lm_loop.py       # full loop on real GPT-2 hidden states
@@ -161,6 +174,8 @@ python loop_pik_check.py           # combined P(IK) through EpTLoop, both models
 python trust_study.py              # realistic trust tiers, from saved keys
 python tune_nli_thresholds.py      # NLI thresholds (DeBERTa, CPU, ~1.5 min)
 python exp_convergence.py --nli tuned [--data fresh]
+python analysis_heldout.py --keys projected   # θ_rel and contest gate for trained keys
+python exp_convergence.py --keys projected [--data fresh] [--nli tuned]
 python make_figures.py             # figures/*.png (needs matplotlib)
 ```
 
@@ -198,5 +213,5 @@ laptop CPU.
 - Gates are untrained. Gate mode changes the model's output, but not usefully yet.
 - The thought step is an MLP placeholder, not Quiet-STaR.
 - On TriviaQA each stored belief contains its question's wording, so retrieval is easy (top-1 ≈ 1.00). The reworded study measures the harder case.
-- In §4.2, probe questions reach only 12 of the 20 topics at θ_rel 0.608. Paraphrased evidence is often judged NEUTRAL by NLI (entailment recall 0.57 at any threshold), so corrections are reinforced about half the time.
+- In §4.2 with raw keys, probe questions reach only 12 of the 20 topics at θ_rel 0.608 (20/20 with trained keys, 19/20 on the fresh set). Paraphrased evidence is often judged NEUTRAL by NLI (entailment recall 0.57 at any threshold), so corrections are reinforced about half the time.
 - The trust study's sources are simulated (two sources with chosen error rates); no real provenance data has been tested.

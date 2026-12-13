@@ -1,0 +1,26 @@
+==============================================================================
+   Concept keys at scale: retrieval only (GPT-2 small layer 8, CounterFact)   
+==============================================================================
+  TEST: 375 stored beliefs, 1875 queries (3 evidence + 1 probe per topic, 375 unrelated)
+  CAL:  150 beliefs, other subjects; theta = lowest with <= 2% cross-topic contexts on CAL
+  TRAIN (hard projections): 3000 subjects, 15000 sentences
+    hard P on mean: validation loss 2.004 -> 0.006 (step 320)
+    hard P on subj: validation loss 0.124 -> 0.009 (step 400)
+
+  key                               theta  evidence hit  cross-topic  unrelated  probe reach
+  mean, every token (current)       0.912         0.584        0.051      0.061        0.000
+  mean                              0.912         0.584        0.051      0.061        0.000
+  mean, TriviaQA P                  0.885         0.613        0.047      0.056        0.027
+  mean, hard P                      0.604         0.988        0.053      0.067        0.981
+  subject                           0.919         0.849        0.047      0.045        0.301
+  subject, hard P                   0.662         0.991        0.058      0.077        0.963
+  mean+subject                      0.862         0.866        0.051      0.059        0.117
+  mean+subject, hard P              0.608         0.997        0.039      0.045        0.976
+  mean, every token + rule C        0.912         0.581        0.001      0.003        0.000
+  mean+subject + rule C             0.862         0.864        0.001      0.005        0.117
+  mean+subject, hard P + rule C     0.608         0.992        0.003      0.008        0.973
+  evidence hit: evidence retrieves its own belief. cross-topic: share of contexts that
+  retrieve another topic's belief (CAL target 0.02). unrelated: the same, for the
+  375 unrelated contexts only. probe reach: the probe's best match is its own belief.
+
+  293s

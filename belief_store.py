@@ -226,6 +226,17 @@ class BeliefStore:
         Q_norm = Q / (np.linalg.norm(Q, axis=1, keepdims=True) + 1e-8)
         return Q_norm @ K_norm.T  # (M, N)
 
+    @staticmethod
+    def _mask(sim, entries, allow):
+        """allow: optional callable entry -> bool. Entries it rejects get
+        cosine -1 for every query, so they can neither answer nor be
+        flagged (exp_convergence.py rule C: only beliefs that name the
+        context's subject). None = every entry allowed."""
+        if allow is None:
+            return sim
+        ok = np.array([bool(allow(e)) for e in entries])
+        return np.where(ok[None, :], sim, -1.0)
+
     def _roots(self, entries) -> np.ndarray:
         """(N,) index of each entry's lineage root (follow `supersedes`)."""
         pos = {e.id: i for i, e in enumerate(entries)}
@@ -264,7 +275,7 @@ class BeliefStore:
         return np.argmax(score, axis=1), best_sim
 
     def peek(self, concept_key, t_now, min_sim: Optional[float] = None,
-             rank: str = "cosine", rank_margin: float = 0.05):
+             rank: str = "cosine", rank_margin: float = 0.05, allow=None):
         """Read-only retrieval: (entry, cosine_to_entry, weff), or None if
         the store is empty or nothing clears min_sim. Touches no
         bookkeeping (no last_accessed, no access_count, no flag) -- for
@@ -272,7 +283,7 @@ class BeliefStore:
         entries = list(self._entries.values())
         if not entries:
             return None
-        sim = self._similarity(np.asarray(concept_key)[None, :], entries)
+        sim = self._mask(self._similarity(np.asarray(concept_key)[None, :], entries), entries, allow)
         weff_all = self._weff_all(entries, t_now)
         idx, best_sim = self._select(sim, weff_all, rank, rank_margin, entries)
         if min_sim is not None and best_sim[0] < min_sim:
@@ -282,7 +293,7 @@ class BeliefStore:
 
     def query_batch(self, concept_keys: np.ndarray, t_now: int, theta_recon: float = 0.15,
                     min_sim: Optional[float] = None, return_sim: bool = False,
-                    rank: str = "cosine", rank_margin: float = 0.05):
+                    rank: str = "cosine", rank_margin: float = 0.05, allow=None):
         """Vectorized version of query() for many concept vectors at once.
 
         Replaces a per-token Python loop (each iteration doing its own
@@ -328,7 +339,7 @@ class BeliefStore:
             return (*empty, np.zeros(M, dtype=np.float32)) if return_sim else empty
 
         # one (M, D) x (D, N) matmul replacing M separate searches
-        sim = self._similarity(concept_keys, entries)
+        sim = self._mask(self._similarity(concept_keys, entries), entries, allow)
         weff_all = self._weff_all(entries, t_now)  # (N,)
         best_idx, best_sim = self._select(sim, weff_all, rank, rank_margin, entries)
         # cosine to the entry that actually answers; equals best_sim under

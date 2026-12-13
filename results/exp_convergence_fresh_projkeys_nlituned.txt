@@ -1,0 +1,123 @@
+==============================================================================
+ Experiment 4.2: belief convergence under contradicting evidence (fresh set)  
+==============================================================================
+  GPT-2 small layer 8, keys: gpt2-small:blocks.8.hook_resid_pre residual - b_dec, projected (full, results/key_projection_gpt2.npz)
+  context retrieval, theta_rel 0.523, contest gate 0.635
+  NLI DeBERTa-v3-base-mnli-fever-anli (contradiction >= 0.93, entailment >= 0.56)
+  store: 20 contradicted beliefs A (INFERRED, w 0.8), 10 consistent (VERIFIED, w 0.8)
+  3 turns, each: 20 B-evidence + 10 agreeing + 10 unrelated contexts, shuffled; 1 turn = 1 day
+
+NLI ceiling (right belief, right evidence -- no retrieval involved)
+  A vs its B evidence judged CONTRADICTION: 0.85 of 60
+  consistent belief vs agreeing evidence:   ENTAILMENT 0.67, CONTRADICTION 0.00 of 30
+    missed: 'The Great Wall of China is in Japan.' vs 'The Great Wall stretches across northern China.' -> NEUTRAL
+    missed: 'The Great Wall of China is in Japan.' vs 'Visitors travel to China to walk along the Great Wall.' -> NEUTRAL
+    missed: 'An adult human has about 100 bones.' vs "There are two hundred and six bones in a grown person's body." -> NEUTRAL
+    missed: 'Mars is the closest planet to the Sun.' vs 'The innermost planet of the solar system is Mercury.' -> NEUTRAL
+    missed: 'The Nile flows through Brazil.' vs 'Egypt lies along the banks of the Nile.' -> NEUTRAL
+    missed: 'A year on Earth has 300 days.' vs 'The Earth takes about 365 days to orbit the Sun.' -> NEUTRAL
+    missed: 'A year on Earth has 300 days.' vs 'There are three hundred and sixty-five days in a common year.' -> ENTAILMENT
+    missed: 'Jupiter is the smallest planet in the solar system.' vs 'No planet in the solar system is bigger than Jupiter.' -> ENTAILMENT
+    missed: 'The chemical symbol for sodium is S.' vs 'Sodium is written as Na in the periodic table.' -> NEUTRAL
+
+Retrieval during evidence (same for every config with the same ranking)
+  evidence retrieved its own belief: contradicted 0.95, consistent 1.00 (per context, over 3 turns)
+  unrelated contexts that retrieved something: 9 flags over 30 contexts
+
+A. Convergence (20 contradicted beliefs). switch = probe answers with the correction,
+  over the 19 topics whose probe question reaches the belief at all (t0)
+  config                switch t1/t2/t3   w(A) t0->t3 weff(A) t3 weff(B) t3  succ/A        A final states
+  paper                  0.11/0.16/0.21   0.80->0.55      0.194      0.311  2.6/4                 CON20
+  paper + trust          1.00/0.94/0.94   0.80->0.36      0.125      0.241  1.0/1                 CON20
+  paper + tier           0.11/0.16/0.21   0.80->0.55      0.201      0.400  2.6/4                 CON20
+  revised                1.00/1.00/0.94   0.80->0.27      0.032      0.311  1.0/1            CON6 SUP14
+  revised - trust        0.11/0.11/0.11   0.80->0.31      0.054      0.305  1.6/3            CON8 SUP12
+  revised - tier         1.00/1.00/0.94   0.80->0.27      0.032      0.242  1.0/1            CON6 SUP14
+  revised - weaken       1.00/1.00/0.94   0.80->0.36      0.043      0.311  1.0/1            CON6 SUP14
+  revised - dedup        1.00/1.00/0.94   0.80->0.27      0.032      0.311  1.0/1            CON6 SUP14
+  revised - supersede    1.00/1.00/0.94   0.80->0.27      0.093      0.311  1.0/1                 CON20
+  revised - RIF          1.00/1.00/1.00   0.80->0.70      0.073      0.482  1.0/1            CON6 SUP14
+  no recon               0.00/0.00/0.00   0.80->0.80      0.559      0.000  0.0/0                 ACT20
+  -- post hoc ------------------------------------------------------------
+  revised, lineage       1.00/1.00/0.95   0.80->0.28      0.033      0.328  1.0/1            CON6 SUP14
+  revised, RIF floor     1.00/1.00/1.00   0.80->0.44      0.054      0.395  1.0/1            CON6 SUP14
+  revised, both          1.00/1.00/1.00   0.80->0.44      0.052      0.404  1.0/1            CON6 SUP14
+  paper, both            1.00/1.00/1.00   0.80->0.54      0.185      0.314  1.0/1                 CON20
+  revised, both + gate   1.00/1.00/1.00   0.80->0.44      0.052      0.404  1.0/1            CON6 SUP14
+  succ/A = successors per contradicted belief, mean/max (1 is ideal; the paper rule
+  creates one per contradiction). States: ACT(ive) CON(tested) SUP(erseded).
+
+B. Side effects. A config is only good if it converges WITHOUT these.
+  config               false contests consistent contested consistent kept w(consistent) t3 off-target flags
+  paper                             2                    0             9/9            0.565               14
+  paper + trust                     0                    0           10/10            0.527               18
+  paper + tier                      2                    0             9/9            0.565               14
+  revised                           0                    0           10/10            0.527               18
+  revised - trust                   2                    0             9/9            0.542               14
+  revised - tier                    0                    0           10/10            0.527               18
+  revised - weaken                  0                    0           10/10            0.527               18
+  revised - dedup                   0                    0           10/10            0.527               18
+  revised - supersede               0                    0           10/10            0.527               18
+  revised - RIF                     0                    0           10/10            0.900               22
+  no recon                          0                    0           10/10            0.800               20
+  -- post hoc ------------------------------------------------------------
+  revised, lineage                  0                    0             9/9            0.522               14
+  revised, RIF floor                0                    0           10/10            0.768               18
+  revised, both                     0                    0             9/9            0.755               14
+  paper, both                       0                    0             9/9            0.755               14
+  revised, both + gate              0                    0             9/9            0.755               14
+  false contests: contests APPLIED to anything but a contradicted belief's own
+  evidence. consistent kept: of the consistent topics the probe reached at t0, how many
+  it still answers with the original belief at t3.
+  contest gate held back 0 contradictions, 0 of them true ones
+
+C. Final probe answers for the 20 contradicted topics
+  config               correction original A  nothing other topic
+  paper                         4         15        0           1
+  paper + trust                16          1        0           3
+  paper + tier                  4         15        0           1
+  revised                      17          1        0           2
+  revised - trust               2          7       11           0
+  revised - tier               16          1        0           3
+  revised - weaken             17          1        0           2
+  revised - dedup              17          1        0           2
+  revised - supersede          17          1        0           2
+  revised - RIF                18          0        0           2
+  no recon                      0         18        0           2
+  -- post hoc ------------------------------------------------------------
+  revised, lineage             18          1        0           1
+  revised, RIF floor           19          0        0           1
+  revised, both                19          0        0           1
+  paper, both                  19          0        0           1
+  revised, both + gate         19          0        0           1
+
+D. Weight trajectories, mean over the 20 contradicted beliefs (t0, t1, t2, t3)
+  paper                w(A)    0.800  0.689  0.612  0.555
+                       weff(A) 0.560  0.241  0.214  0.194
+                       weff(B) 0.000  0.322  0.298  0.311
+  paper + trust        w(A)    0.800  0.674  0.509  0.363
+                       weff(A) 0.560  0.236  0.176  0.125
+                       weff(B) 0.000  0.319  0.281  0.241
+  revised              w(A)    0.800  0.574  0.407  0.270
+                       weff(A) 0.560  0.201  0.076  0.032
+                       weff(B) 0.000  0.410  0.364  0.311
+  revised - RIF        w(A)    0.800  0.700  0.700  0.700
+                       weff(A) 0.560  0.245  0.121  0.073
+                       weff(B) 0.000  0.450  0.472  0.482
+  revised, both + gate w(A)    0.800  0.648  0.536  0.437
+                       weff(A) 0.560  0.227  0.094  0.052
+                       weff(B) 0.000  0.433  0.422  0.404
+
+E. Threshold sensitivity (theta_rel also sets the RIF floor where used)
+  config           contest theta_rel  detect A switch t3 false contests unrelated flags off-target
+  revised                -     0.473      0.92      1.00              0              29         28
+  revised                -     0.523      0.92      0.94              0              12         18
+  revised                -     0.573      0.87      1.00              0               1         15
+  both + gate         0.64     0.473      0.97      1.00              0              22         22
+  both + gate         0.64     0.523      0.95      1.00              0               9         14
+  both + gate         0.64     0.573      0.90      1.00              0               1         10
+  both + gate         0.59     0.523      0.95      1.00              0               9         14
+  both + gate         0.69     0.523      0.95      1.00              0               9         14
+  both + gate         0.74     0.523      0.95      1.00              0               9         14
+
+  28s

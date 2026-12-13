@@ -88,12 +88,25 @@ class ResidualKeyEncoder(nn.Module):
     that common direction, nothing fit on our own prompts.
     """
 
-    def __init__(self, d_model: int, center: torch.Tensor | None = None):
+    def __init__(self, d_model: int, center: torch.Tensor | None = None,
+                 projection: torch.Tensor | None = None, scale: float = 1.0):
         super().__init__()
         c = torch.zeros(d_model) if center is None else center.detach().float().clone()
         if c.shape != (d_model,):
             raise ValueError(f"center has shape {tuple(c.shape)}, expected ({d_model},)")
         self.register_buffer("center", c)
+        # Optional trained projection (train_key_projection.py): key =
+        # ((z - center) / scale) @ M. Linear, so the mean over tokens of
+        # projected keys is the projection of the mean key -- context
+        # retrieval's running mean stays exact. None = raw keys.
+        if projection is not None:
+            P = projection.detach().float().clone()
+            if P.shape != (d_model, d_model):
+                raise ValueError(f"projection has shape {tuple(P.shape)}, expected ({d_model}, {d_model})")
+            self.register_buffer("projection", P)
+        else:
+            self.projection = None
+        self.scale = float(scale)
 
     @property
     def d_in(self) -> int:
@@ -109,7 +122,10 @@ class ResidualKeyEncoder(nn.Module):
 
     @torch.no_grad()
     def forward(self, z: torch.Tensor) -> torch.Tensor:
-        return z - self.center
+        k = z - self.center
+        if self.projection is not None:
+            k = (k / self.scale) @ self.projection
+        return k
 
 
 class BeliefGate(nn.Module):

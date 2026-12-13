@@ -47,6 +47,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
+import numpy as np
 import torch
 
 from belief_gate import BeliefGate
@@ -214,6 +215,33 @@ class EpTLoop:
             "match_sim": self.belief_gate.last_sim,
             "relevant": self.belief_gate.last_relevant,
         }
+
+    def observe_key(self, key, t_now: int, allow=None) -> dict:
+        """Retrieval from one ready-made sentence key instead of token
+        residuals -- for keys the per-token encoder cannot build, such as
+        key_parts.py's mean + subject key, which needs to know where the
+        subject is. Same lookup, threshold, ranking and flag bookkeeping as
+        context retrieval at the sentence's last token (key_variants.py:
+        deciding at every token and at the end give the same matches).
+        allow: optional entry -> bool filter (BeliefStore._mask).
+        theta_recon is -1 so an exact repeat of a stored sentence (cosine 1,
+        prediction error 0) is still flagged -- step() flags it too, through
+        the sentence's own prefixes."""
+        g = self.belief_gate
+        weff, _, sim = self.store.query_batch(
+            np.atleast_2d(np.asarray(key, dtype=np.float32)), t_now=t_now, theta_recon=-1.0,
+            min_sim=g.theta_rel, return_sim=True, rank=g.rank, rank_margin=g.rank_margin,
+            allow=allow)
+        sims = dict(self.store.last_flag_sims)
+        flagged = self.store.flagged_this_pass()
+        for entry in flagged:
+            self._pending[entry.id] = entry
+            s = sims.get(entry.id)
+            if s is not None:
+                self._pending_sim[entry.id] = max(s, self._pending_sim.get(entry.id, -1.0))
+        self.stats["steps"] += 1
+        self.stats["flag_events"] += len(flagged)
+        return {"flagged": flagged, "sim": sim, "weff": weff}
 
     # -- post-generation ----------------------------------------------------
 
