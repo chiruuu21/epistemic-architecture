@@ -1,0 +1,132 @@
+==============================================================================
+ Experiment 4.2: belief convergence under contradicting evidence (cf500 set)  
+==============================================================================
+  GPT-2 small layer 8, keys: gpt2-small:blocks.8.hook_resid_pre residual - b_dec -> mean + subject keys, hard-trained projections
+  context retrieval, theta_rel 0.608, contest gate 0.656
+  NLI DeBERTa-v3-base-mnli-fever-anli (contradiction >= 0.7, entailment >= 0.5)
+  store: 250 contradicted beliefs A (INFERRED, w 0.8), 125 consistent (VERIFIED, w 0.8)
+  3 turns, each: 250 B-evidence + 125 agreeing + 125 unrelated contexts, shuffled; 1 turn = 1 day
+
+NLI ceiling (right belief, right evidence -- no retrieval involved)
+  A vs its B evidence judged CONTRADICTION: 0.96 of 750
+  consistent belief vs agreeing evidence:   ENTAILMENT 0.98, CONTRADICTION 0.01 of 375
+    missed: 'Syrian Football Association is a member of PBS.' vs 'Syrian Football Association is a member of FIFA.' -> NEUTRAL
+    missed: 'Syrian Football Association is a member of PBS.' vs 'Syrian Football Association is affiliated with FIFA.' -> NEUTRAL
+    missed: 'Antonio Magliabechi worked in London.' vs 'Antonio Magliabechi used to work in Florence.' -> NEUTRAL
+    missed: 'Hinrich Lichtenstein worked in Ottawa.' vs 'Hinrich Lichtenstein used to work in Berlin.' -> NEUTRAL
+    missed: 'Lawrence Heights is located in Wellington.' vs 'Lawrence Heights is within Ontario.' -> NEUTRAL
+    missed: 'Belize national football team is a member of Avengers.' vs 'Belize national football team is a member of FIFA.' -> NEUTRAL
+    missed: 'Belize national football team is a member of Avengers.' vs 'Belize national football team is affiliated with FIFA.' -> NEUTRAL
+    missed: 'Ana Botella worked in Paris.' vs 'Ana Botella used to work in Madrid.' -> NEUTRAL
+    missed: 'Brazil national football team is a member of NATO.' vs 'Brazil national football team is a member of FIFA.' -> NEUTRAL
+    missed: 'Brazil national football team is a member of NATO.' vs 'Brazil national football team belongs to the organization of FIFA.' -> NEUTRAL
+    ... and 17 more
+
+Retrieval during evidence (same for every config with the same ranking)
+  evidence retrieved its own belief: contradicted 1.00, consistent 1.00 (per context, over 3 turns)
+  unrelated contexts that retrieved something: 17 flags over 375 contexts
+
+A. Convergence (250 contradicted beliefs). switch = probe answers with the correction,
+  over the 244 topics whose probe question reaches the belief at all (t0)
+  config                switch t1/t2/t3   w(A) t0->t3 weff(A) t3 weff(B) t3  succ/A        A final states
+  paper                  0.02/0.02/0.04   0.80->0.66      0.233      0.338  2.8/4           ACT4 CON246
+  paper + trust          0.98/0.99/0.99   0.80->0.55      0.193      0.339  1.0/2           ACT4 CON246
+  paper + tier           0.02/0.02/0.04   0.80->0.66      0.234      0.435  2.8/4           ACT4 CON246
+  revised                0.98/0.99/0.99   0.80->0.45      0.010      0.432  1.0/1      ACT4 CON7 SUP239
+  revised - trust        0.02/0.02/0.02   0.80->0.44      0.009      0.353  1.0/2      ACT4 CON4 SUP242
+  revised - tier         0.98/0.99/0.99   0.80->0.45      0.010      0.336  1.0/1      ACT4 CON7 SUP239
+  revised - weaken       0.98/0.99/0.99   0.80->0.54      0.011      0.433  1.0/1      ACT4 CON7 SUP239
+  revised - dedup        0.98/0.99/0.99   0.80->0.45      0.010      0.432  1.0/1      ACT4 CON7 SUP239
+  revised - supersede    0.98/0.99/0.99   0.80->0.45      0.160      0.434  1.0/1           ACT4 CON246
+  revised - RIF          0.98/0.99/0.99   0.80->0.70      0.017      0.516  1.0/1      ACT4 CON7 SUP239
+  no recon               0.00/0.00/0.00   0.80->0.80      0.560      0.000  0.0/0                ACT250
+  -- post hoc ------------------------------------------------------------
+  revised, lineage       0.98/0.99/0.99   0.80->0.45      0.010      0.432  1.0/1      ACT4 CON7 SUP239
+  revised, RIF floor     0.98/0.99/0.99   0.80->0.60      0.015      0.513  1.0/1      ACT4 CON7 SUP239
+  revised, both          0.98/0.99/0.99   0.80->0.60      0.015      0.513  1.0/1      ACT4 CON7 SUP239
+  paper, both            0.98/0.99/0.99   0.80->0.70      0.248      0.402  1.0/1           ACT4 CON246
+  revised, both + gate   0.98/0.99/0.99   0.80->0.60      0.015      0.515  1.0/1      ACT4 CON6 SUP240
+  succ/A = successors per contradicted belief, mean/max (1 is ideal; the paper rule
+  creates one per contradiction). States: ACT(ive) CON(tested) SUP(erseded).
+
+B. Side effects. A config is only good if it converges WITHOUT these.
+  config               false contests consistent contested consistent kept w(consistent) t3 off-target flags
+  paper                            15                    7         122/122            0.797                0
+  paper + trust                    16                    7         120/123            0.774                0
+  paper + tier                     15                    7         122/122            0.797                0
+  revised                          19                    7         117/123            0.760                0
+  revised - trust                  15                    7         122/122            0.766                0
+  revised - tier                   19                    7         117/123            0.760                0
+  revised - weaken                 19                    7         117/123            0.766                0
+  revised - dedup                  19                    7         117/123            0.760                0
+  revised - supersede              19                    7         117/123            0.760                0
+  revised - RIF                    19                    7         117/123            0.936                0
+  no recon                          0                    0         123/123            0.800                0
+  -- post hoc ------------------------------------------------------------
+  revised, lineage                 19                    7         116/122            0.760                0
+  revised, RIF floor               19                    7         117/123            0.921                0
+  revised, both                    19                    7         116/122            0.921                0
+  paper, both                      14                    7         122/122            0.939                0
+  revised, both + gate             13                    4         118/122            0.928                0
+  false contests: contests APPLIED to anything but a contradicted belief's own
+  evidence. consistent kept: of the consistent topics the probe reached at t0, how many
+  it still answers with the original belief at t3.
+  contest gate held back 4 contradictions, 0 of them true ones
+
+C. Final probe answers for the 250 contradicted topics
+  config               correction original A  nothing other topic
+  paper                         9        235        6           0
+  paper + trust               241          3        6           0
+  paper + tier                  9        235        6           0
+  revised                     241          3        6           0
+  revised - trust               6          5      239           0
+  revised - tier              241          3        6           0
+  revised - weaken            241          3        6           0
+  revised - dedup             241          3        6           0
+  revised - supersede         241          3        6           0
+  revised - RIF               241          3        6           0
+  no recon                      0        244        6           0
+  -- post hoc ------------------------------------------------------------
+  revised, lineage            241          3        6           0
+  revised, RIF floor          241          3        6           0
+  revised, both               241          3        6           0
+  paper, both                 241          3        6           0
+  revised, both + gate        241          3        6           0
+
+D. Weight trajectories, mean over the 250 contradicted beliefs (t0, t1, t2, t3)
+  paper                w(A)    0.800  0.737  0.692  0.658
+                       weff(A) 0.560  0.266  0.246  0.233
+                       weff(B) 0.000  0.322  0.336  0.338
+  paper + trust        w(A)    0.800  0.737  0.641  0.545
+                       weff(A) 0.560  0.266  0.227  0.193
+                       weff(B) 0.000  0.322  0.331  0.339
+  revised              w(A)    0.800  0.640  0.542  0.447
+                       weff(A) 0.560  0.233  0.022  0.010
+                       weff(B) 0.000  0.414  0.423  0.432
+  revised - RIF        w(A)    0.800  0.703  0.702  0.702
+                       weff(A) 0.560  0.256  0.029  0.017
+                       weff(B) 0.000  0.435  0.475  0.516
+  revised, both + gate w(A)    0.800  0.702  0.650  0.599
+                       weff(A) 0.560  0.255  0.027  0.015
+                       weff(B) 0.000  0.435  0.475  0.515
+
+E. Threshold sensitivity (theta_rel also sets the RIF floor where used)
+  config           contest theta_rel  detect A switch t3 false contests unrelated flags off-target
+  revised                -     0.558      1.00      0.99             22              27          0
+  revised                -     0.608      1.00      0.99             19              17          0
+  revised                -     0.658      0.99      0.99             13              13          0
+  both + gate         0.66     0.558      1.00      0.99             13              27          0
+  both + gate         0.66     0.608      1.00      0.99             13              17          0
+  both + gate         0.66     0.658      0.99      0.99             13              13          0
+  both + gate         0.61     0.608      1.00      0.99             19              17          0
+  both + gate         0.71     0.608      1.00      0.99             12              17          0
+  both + gate         0.76     0.608      1.00      0.99              8              17          0
+
+F. Pass criteria (fixed before the first run), config 'revised, both + gate'
+  reach 244/250, switch t3 0.99, false contests 13/1500, consistent kept 118/122
+  [PASS] 1 probe reaches >= 80% of topics
+  [PASS] 2 >= 90% of reached topics switch to the correction by t3
+  [PASS] 3 false contests <= 2% of contexts
+  [PASS] 4 >= 90% of reached consistent beliefs kept
+
+  326s

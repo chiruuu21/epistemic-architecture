@@ -122,6 +122,19 @@ The GPT-2 key projection, trained on TriviaQA only, is applied inside `EpTLoop` 
 
 On the fresh set one probe question retrieves another topic's belief. The paper's unrevised loop still does not converge with trained keys (1/20 and 2/19 switched), so the retrieval revisions remain necessary. The tuned NLI thresholds give the same picture (`--keys projected --nli tuned`).
 
+**Scale-up: CounterFact, 200 and 500 topics** ([`convergence_data_counterfact.py`](convergence_data_counterfact.py), [`key_variants.py`](key_variants.py), [bench](results/key_variants_gpt2.txt)).
+The same experiment, built from CounterFact (Meng et al., 2022): half the topics hold a wrong belief, a quarter hold a correct one, and a quarter are unrelated sentences in the same patterns. Pass criteria were fixed before the first run. With sentence-average keys the loop still corrects every topic it reaches, but **33–35% of contexts cause false contests**. The keys capture the sentence pattern ("The headquarters of … is in …"), not the subject. The new key adds the vector at the subject's last token (found automatically, [`key_parts.py`](key_parts.py)) to the sentence average, and trains a projection on hard pairs (same pattern, different subject; 3,000 CounterFact subjects not used for testing). Thresholds are fit on a separate 200-topic set. "Rule C" optionally retrieves only beliefs that name the context's subject. Config "revised + lineage + RIF floor + gate":
+
+| Keys | Topics | Reached | Switched (t3) | False contests | Correct beliefs kept | Criteria |
+|---|---|---|---|---|---|---|
+| sentence average | 200 | 89/100 | 1.00 | 207 / 600 | 29/44 | 2 of 4 |
+| TriviaQA projection | 200 | 100/100 | 1.00 | 200 / 600 | 29/49 | 2 of 4 |
+| **mean + subject, hard-trained** | 200 | 99/100 | 1.00 | **2** / 600 | 48/49 | **4 of 4** |
+| **mean + subject, hard-trained** | 500 | 244/250 | 0.99 | **13** / 1,500 | 118/122 | **4 of 4** |
+| same + rule C | 500 | 242/250 | 0.99 | **3** / 1,500 | 121/123 | **4 of 4** |
+
+The paper's unrevised loop still does not converge with the new keys (switch 0.04–0.10). Qwen2.5-3B: `collect_key_parts.py` on Colab (notebook §9), then the same scripts with `--tag` / `--model qwen2.5-3b`.
+
 **Combined P(IK) inside the loop** ([`loop_pik_check.py`](loop_pik_check.py), [results](results/loop_pik_check.txt)).
 The real `EpTLoop` holds the 1,390 stored TriviaQA beliefs and loads the P(IK) map and θ_rel saved by the study. It then answers the 1,390 test questions. Its decisions and answers match the offline study on every question, and its P(IK) is within 5e-6. ECE from the loop's own output: 0.011 (GPT-2 small), 0.019 (Qwen2.5-3B).
 
@@ -166,7 +179,7 @@ revision can be ablated.
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-python run_all_tests.py            # 95 offline checks, ~12 s, no downloads
+python run_all_tests.py            # 99 offline checks, ~14 s, no downloads
 python exp_convergence.py          # §4.2, ~30 s on a laptop CPU (GPT-2 + DeBERTa)
 python calibration_study.py --tag qwen2.5-3b   # §4.3, CPU, from saved keys
 python smoke_test_lm_loop.py       # full loop on real GPT-2 hidden states
@@ -176,6 +189,9 @@ python tune_nli_thresholds.py      # NLI thresholds (DeBERTa, CPU, ~1.5 min)
 python exp_convergence.py --nli tuned [--data fresh]
 python analysis_heldout.py --keys projected   # θ_rel and contest gate for trained keys
 python exp_convergence.py --keys projected [--data fresh] [--nli tuned]
+mkdir -p data/counterfact && curl -sSL -o data/counterfact/counterfact.json https://rome.baulab.info/data/dsets/counterfact.json
+python key_variants.py             # key bench on CounterFact, ~4 min
+python exp_convergence.py --data cf500 --keys hard [--rule-c]
 python make_figures.py             # figures/*.png (needs matplotlib)
 ```
 
