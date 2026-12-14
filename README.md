@@ -132,8 +132,11 @@ The same experiment, built from CounterFact (Meng et al., 2022): half the topics
 | **mean + subject, hard-trained** | 200 | 99/100 | 1.00 | **2** / 600 | 48/49 | **4 of 4** |
 | **mean + subject, hard-trained** | 500 | 244/250 | 0.99 | **13** / 1,500 | 118/122 | **4 of 4** |
 | same + rule C | 500 | 242/250 | 0.99 | **3** / 1,500 | 121/123 | **4 of 4** |
+| Qwen2.5-3B, mean + subject, hard-trained | 200 | 92/100 | 1.00 | **0** / 600 | 49/49 | **4 of 4** |
+| Qwen2.5-3B, same | 500 | 233/250 | 0.99 | **13** / 1,500 | 118/123 | **4 of 4** |
+| Qwen2.5-3B, same + rule C | 500 | 233/250 | 0.99 | **5** / 1,500 | 121/124 | **4 of 4** |
 
-The paper's unrevised loop still does not converge with the new keys (switch 0.04–0.10). Qwen2.5-3B: `collect_key_parts.py` on Colab (notebook §9), then the same scripts with `--tag` / `--model qwen2.5-3b`.
+The first rows are GPT-2 small. Qwen2.5-3B (layer 24) uses vectors saved by `collect_key_parts.py` on Colab (notebook §9), centred on the training sentences' average because it has no `b_dec`; then `key_variants.py --tag qwen2.5-3b` and `exp_convergence.py --model qwen2.5-3b`. The same key wins the retrieval bench on both models ([Qwen bench](results/key_variants_qwen2.5-3b.txt)). Qwen reaches slightly fewer topics (233 vs 244 of 250), so the larger model does not give better keys here. The paper's unrevised loop still does not converge with the new keys (switch 0.04–0.10 on both models).
 
 **Combined P(IK) inside the loop** ([`loop_pik_check.py`](loop_pik_check.py), [results](results/loop_pik_check.txt)).
 The real `EpTLoop` holds the 1,390 stored TriviaQA beliefs and loads the P(IK) map and θ_rel saved by the study. It then answers the 1,390 test questions. Its decisions and answers match the offline study on every question, and its P(IK) is within 5e-6. ECE from the loop's own output: 0.011 (GPT-2 small), 0.019 (Qwen2.5-3B).

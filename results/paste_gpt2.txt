@@ -1,0 +1,27 @@
+==============================================================================
+Paste-in baseline: openai-community/gpt2 (store beliefs pasted into the prompt)
+==============================================================================
+TriviaQA, condition 4 new Q  -> statement: 2597 questions, test half of split 0;
+half of all questions have a stored belief (store seed 1)
+
+  system                                   clean store  20% poisoned
+  model alone                                    0.053         0.053
+  store answers (paper loop)                     0.461         0.371
+  paste-in (model answers)                       0.203         0.176
+  paste, oracle (every question)                 0.383         0.383
+  stored questions: store answers                0.902         0.719
+  stored questions: paste-in                     0.345         0.289
+  store path used                                0.875         0.842
+  follows a pasted wrong belief                    nan         0.062
+  theta_rel                                      0.352         0.363
+
+CounterFact probes (250 contradicted topics of --data cf500): answer to the probe question
+  fact in the prompt                       true answer  wrong answer
+  none (model alone)                             0.244         0.028
+  the correction (store after loop)              0.732         0.016
+  the wrong belief (store before)                0.120         0.584
+  another topic's fact                           0.204         0.012
+
+  exact match after TriviaQA normalisation. 'wrong answer': the model gives the
+  poisoned / CounterFact false answer. Other-belief retrievals are scored with a
+  different unrelated statement (see module docstring).

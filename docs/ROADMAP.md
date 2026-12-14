@@ -29,8 +29,8 @@ Where steps run: **Laptop** means the M1, using GPT-2 small. **Colab** means a T
 ### Week 2 (21 to 27 Dec): paste-in baseline and gate design. Colab and laptop.
 - [ ] Write the baseline script. It retrieves the top belief, puts its text in the
       prompt, and has Qwen answer.
-- [ ] Run it on the 1,390 TriviaQA test questions on Colab, for GPT-2 and for Qwen.
-- [ ] Write `docs/GATE_DESIGN.md`, one page covering: how belief content enters the
+- [ ] Run it on the 1,390 TriviaQA test questions on Colab, for GPT-2 and for Qwen. *(GPT-2 done on the laptop; Qwen: notebook §10)*
+- [x] Write `docs/GATE_DESIGN.md`, one page covering: how belief content enters the
       model (for example injected key-value tensors), what is trained, the loss, the
       data split, and the success criteria, all fixed before the first run.
 - **Done when:** the baseline's accuracy is recorded in `results/`, and Chirag has
@@ -142,3 +142,5 @@ measurements.
 | 13 Dec 2026 | Week 1 done early. Trained keys in the loop: θ_rel 0.608 → 0.523 and contest gate 0.70 → 0.635, both re-fit on the 50+50 set. Probe reach went from 12 to 20 of 20 topics (original set) and from 14 to 19 of 20 (fresh set); all 95 tests pass. | Week 2: paste-in baseline and gate design |
 | 13 Dec 2026 | **Detour (agreed, capped at 2 weeks): scale-up before the baseline.** CounterFact sets with 200 and 500 topics. With sentence-average keys, the 200-topic run fails the side-effect criteria: 33–35% of contexts trigger false contests, because keys capture the sentence pattern rather than the subject. Fixes built: a subject part for keys, a projection trained on hard pairs, rule C, and saved-vector support for Qwen. Retrieval bench (500 topics): own topic found 99.7%, wrong topic 3.9%, and 0.3% with rule C. | Full-loop runs with the new keys; Qwen vectors on Colab (notebook §9) |
 | 13 Dec 2026 | Full loop with the new keys passes all 4 criteria at 200 topics (2 false contests out of 600 contexts) and at 500 topics (13 out of 1,500, or 3 with rule C). The paper's unrevised loop still does not converge. | Qwen vectors (Colab §9), then the same runs on Qwen |
+| 13 Dec 2026 | Qwen2.5-3B: the same keys pass all 4 criteria at 200 topics (0 false contests) and at 500 topics (13 false contests, or 5 with rule C). Scale-up detour finished, inside its 2-week cap. | Week 2: paste-in baseline and gate design |
+| 13 Dec 2026 | Paste-in baseline on GPT-2: TriviaQA 20.3% (the store returning its answer: 46.1%; model alone: 5.3%). CounterFact: the pasted correction gives 73% true answers (24% with no fact); a pasted wrong belief is copied 58% of the time. Gate design written and waiting for Chirag's review. CLAUDE.md handoff added. | Qwen paste-in (§10); gate design review |

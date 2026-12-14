@@ -1,0 +1,25 @@
+==============================================================================
+   Concept keys at scale: retrieval only (Qwen2.5-3B layer 24, CounterFact)   
+  centre: average of TRAIN sentence means (collect_key_parts.py)
+==============================================================================
+  TEST: 375 stored beliefs, 1875 queries (3 evidence + 1 probe per topic, 375 unrelated)
+  CAL:  150 beliefs, other subjects; theta = lowest with <= 2% cross-topic contexts on CAL
+  TRAIN (hard projections): 3000 subjects, 15000 sentences
+    hard P on mean: validation loss 6.996 -> 0.019 (step 440)
+    hard P on subj: validation loss 1.210 -> 0.037 (step 500)
+
+  key                               theta  evidence hit  cross-topic  unrelated  probe reach
+  mean                              0.959         0.422        0.025      0.032        0.000
+  mean, TriviaQA P                  0.959         0.416        0.025      0.035        0.000
+  mean, hard P                      0.594         0.977        0.062      0.077        0.912
+  subject                           0.922         0.798        0.039      0.048        0.080
+  subject, hard P                   0.660         0.930        0.056      0.067        0.659
+  mean+subject                      0.902         0.713        0.048      0.048        0.011
+  mean+subject, hard P              0.565         0.992        0.047      0.056        0.949
+  mean+subject + rule C             0.902         0.712        0.002      0.008        0.011
+  mean+subject, hard P + rule C     0.565         0.988        0.003      0.011        0.952
+  evidence hit: evidence retrieves its own belief. cross-topic: share of contexts that
+  retrieve another topic's belief (CAL target 0.02). unrelated: the same, for the
+  375 unrelated contexts only. probe reach: the probe's best match is its own belief.
+
+  84s

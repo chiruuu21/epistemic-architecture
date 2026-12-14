@@ -136,11 +136,14 @@ class LM:
     # -- answers ----------------------------------------------------------
 
     @torch.no_grad()
-    def answer(self, questions: list[str], bs: int, max_new: int = 16) -> list[dict]:
+    def answer(self, questions: list, bs: int, max_new: int = 16, make_prompt=prompt) -> list[dict]:
+        """make_prompt: turns one item of `questions` into the full prompt
+        (default: the closed-book few-shot prompt; paste_baseline.py passes
+        (fact, question) pairs and its fact prompt)."""
         self.tok.padding_side = "left"
         res = []
         for s in range(0, len(questions), bs):
-            batch = [prompt(q) for q in questions[s:s + bs]]
+            batch = [make_prompt(q) for q in questions[s:s + bs]]
             enc = self.tok(batch, return_tensors="pt", padding=True).to(self.device)
             gen = self.model.generate(
                 **enc, max_new_tokens=max_new, do_sample=False,

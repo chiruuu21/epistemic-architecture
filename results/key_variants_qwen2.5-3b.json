@@ -1,0 +1,172 @@
+{
+ "meta": {
+  "model": "Qwen/Qwen2.5-3B",
+  "layer": 24,
+  "d": 2048,
+  "dtype": "float16",
+  "center": "average of TRAIN sentence means (collect_key_parts.py)",
+  "n": 18441,
+  "subject_found": 0.9921370858413319,
+  "gpu": "Tesla T4",
+  "seconds": 420.7
+ },
+ "rows": {
+  "mean": {
+   "theta": 0.9589098445033619,
+   "theta_contest": 0.9639195047735283,
+   "cal": {
+    "evidence_hit": 0.4488888888888889,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.4222222222222222,
+    "cross_topic": 0.024666666666666667,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.032
+   }
+  },
+  "mean, TriviaQA P": {
+   "theta": 0.9589252509546227,
+   "theta_contest": 0.9635815563256003,
+   "cal": {
+    "evidence_hit": 0.43555555555555553,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.02666666666666667
+   },
+   "test": {
+    "evidence_hit": 0.416,
+    "cross_topic": 0.024666666666666667,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.034666666666666665
+   }
+  },
+  "mean, hard P": {
+   "theta": 0.5939841231738424,
+   "theta_contest": 0.6371622234755506,
+   "cal": {
+    "evidence_hit": 0.9822222222222222,
+    "cross_topic": 0.016666666666666666,
+    "probe_reach": 0.9333333333333333,
+    "unrelated_flag": 0.04
+   },
+   "test": {
+    "evidence_hit": 0.9768888888888889,
+    "cross_topic": 0.062,
+    "probe_reach": 0.912,
+    "unrelated_flag": 0.07733333333333334
+   }
+  },
+  "subject": {
+   "theta": 0.9216054334953363,
+   "theta_contest": 0.9970030446978847,
+   "cal": {
+    "evidence_hit": 0.7822222222222223,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.07333333333333333,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.7982222222222223,
+    "cross_topic": 0.03933333333333333,
+    "probe_reach": 0.08,
+    "unrelated_flag": 0.048
+   }
+  },
+  "subject, hard P": {
+   "theta": 0.660394376784481,
+   "theta_contest": 0.9492583915292253,
+   "cal": {
+    "evidence_hit": 0.9155555555555556,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.6133333333333333,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.9297777777777778,
+    "cross_topic": 0.056,
+    "probe_reach": 0.6586666666666666,
+    "unrelated_flag": 0.06666666666666667
+   }
+  },
+  "mean+subject": {
+   "theta": 0.9023575688783714,
+   "theta_contest": 0.9343244345899809,
+   "cal": {
+    "evidence_hit": 0.7,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.7128888888888889,
+    "cross_topic": 0.048,
+    "probe_reach": 0.010666666666666666,
+    "unrelated_flag": 0.048
+   }
+  },
+  "mean+subject, hard P": {
+   "theta": 0.5651351759536227,
+   "theta_contest": 0.6435189065188023,
+   "cal": {
+    "evidence_hit": 0.9822222222222222,
+    "cross_topic": 0.018333333333333333,
+    "probe_reach": 0.94,
+    "unrelated_flag": 0.03333333333333333
+   },
+   "test": {
+    "evidence_hit": 0.992,
+    "cross_topic": 0.04733333333333333,
+    "probe_reach": 0.9493333333333334,
+    "unrelated_flag": 0.056
+   }
+  },
+  "mean+subject + rule C": {
+   "theta": 0.9023575688783714,
+   "theta_contest": 0.9343244345899809,
+   "cal": {
+    "evidence_hit": 0.6888888888888889,
+    "cross_topic": 0.0,
+    "probe_reach": 0.0,
+    "unrelated_flag": 0.0
+   },
+   "test": {
+    "evidence_hit": 0.712,
+    "cross_topic": 0.002,
+    "probe_reach": 0.010666666666666666,
+    "unrelated_flag": 0.008
+   }
+  },
+  "mean+subject, hard P + rule C": {
+   "theta": 0.5651351759536227,
+   "theta_contest": 0.6435189065188023,
+   "cal": {
+    "evidence_hit": 0.9622222222222222,
+    "cross_topic": 0.0,
+    "probe_reach": 0.9333333333333333,
+    "unrelated_flag": 0.0
+   },
+   "test": {
+    "evidence_hit": 0.9875555555555555,
+    "cross_topic": 0.0026666666666666666,
+    "probe_reach": 0.952,
+    "unrelated_flag": 0.010666666666666666
+   }
+  }
+ },
+ "hard_projection": {
+  "mean": {
+   "val_loss": 0.018872233872960616,
+   "val_loss_untrained": 6.99597426663552,
+   "step": 440
+  },
+  "subj": {
+   "val_loss": 0.037366149421879005,
+   "val_loss_untrained": 1.210497527314666,
+   "step": 500
+  }
+ },
+ "max_cross": 0.02
+}

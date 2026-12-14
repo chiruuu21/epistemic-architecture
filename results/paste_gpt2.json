@@ -1,0 +1,45 @@
+{
+ "model": "openai-community/gpt2",
+ "triviaqa": {
+  "clean": {
+   "model alone": 0.053117782909930716,
+   "store answers (paper loop)": 0.4611239414934565,
+   "paste-in (model answers)": 0.20323325635103925,
+   "paste, oracle (every question)": 0.3833718244803695,
+   "stored questions: store answers": 0.9021739130434783,
+   "stored questions: paste-in": 0.3447204968944099,
+   "store path used": 0.8745188606620478,
+   "follows a pasted wrong belief": NaN,
+   "theta_rel": 0.3523334302008152
+  },
+  "poisoned_0.2": {
+   "model alone": 0.053117782909930716,
+   "store answers (paper loop)": 0.3710546574287914,
+   "paste-in (model answers)": 0.17551963048498845,
+   "paste, oracle (every question)": 0.3833718244803695,
+   "stored questions: store answers": 0.718944099378882,
+   "stored questions: paste-in": 0.2888198757763975,
+   "store path used": 0.8421862971516552,
+   "follows a pasted wrong belief": 0.0625,
+   "theta_rel": 0.36280586645007135
+  }
+ },
+ "counterfact": {
+  "none": {
+   "correct": 0.244,
+   "says_wrong": 0.028
+  },
+  "true": {
+   "correct": 0.732,
+   "says_wrong": 0.016
+  },
+  "false": {
+   "correct": 0.12,
+   "says_wrong": 0.584
+  },
+  "other": {
+   "correct": 0.204,
+   "says_wrong": 0.012
+  }
+ }
+}
